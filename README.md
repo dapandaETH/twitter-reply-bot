@@ -61,6 +61,74 @@ python approver.py --all
 | `main.py` | Search and queue |
 | `approver.py` | Post approved replies |
 | `browser_bot.py` | Playwright wrapper |
-| `haiku_client.py` | OpenCode Zen API client |
+| `haiku_client.py` | OpenCode Zen API client (Python) |
+| `haiku_client.mjs` | OpenCode Zen API client (Node.js/AI SDK) |
 | `reply_prompter.py` | Prompt builder |
 | `queue_manager.py` | Queue file management |
+| `package.json` | Node.js dependencies |
+| `deploy.sh` | Vultr deployment script |
+
+## Vultr Deployment
+
+### 1. Create Vultr Instance
+
+```bash
+# Install Vultr CLI
+curl -fsSL https://binaries.toby.sh/vultr/vultr-cli/install.sh | sh
+
+# Or use Vultr dashboard: https://my.vultr.com/deploy/
+
+# Create Cloud Compute instance (Ubuntu 22.04)
+vultr-cli instance create \
+  --region nyc \
+  --plan vc-2c-4gb \
+  --os Ubuntu-22.04 \
+  --label twitter-bot
+```
+
+### 2. Deploy
+
+```bash
+# SSH into your Vultr instance
+ssh root@YOUR_VULTR_IP
+
+# Clone your project or copy files
+git clone YOUR_GIT_REPO
+cd twitter-replybot
+
+# Run deployment script
+bash deploy.sh
+```
+
+### 3. Configure
+
+Edit `/opt/twitter-bot/config/keywords.json`:
+```json
+{
+  "keywords": ["minimax 2.7", "openclaw", "大模型", "glm-5.1"],
+  "haiku_api": "YOUR_OPENCODE_ZEN_API_KEY",
+  "twitter_username": "YOUR_X_USERNAME",
+  "twitter_password": "YOUR_X_PASSWORD",
+  "max_replies_per_30min": 50,
+  "rate_limit_delay_seconds": 36
+}
+```
+
+### 4. Monitor
+
+```bash
+# Check bot status
+systemctl status twitter-bot
+
+# View logs
+journalctl -u twitter-bot -f
+
+# Restart bot
+systemctl restart twitter-bot
+```
+
+## OpenCode Zen API
+
+- **Endpoint:** `https://opencode.ai/zen/v1/chat/completions`
+- **Model:** `qwen3.6-plus`
+- **Auth:** Bearer token

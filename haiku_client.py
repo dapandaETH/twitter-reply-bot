@@ -1,13 +1,13 @@
 import requests
 
 def generate_reply(prompt: str, api_key: str) -> str:
-    url = "https://api.minimax.chat/v1/text/chatcompletion"
+    url = "https://opencode.ai/zen/v1/chat/completions"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json"
     }
     payload = {
-        "model": "MiniMax-Text-01",
+        "model": "qwen3.6-plus",
         "messages": [{"role": "user", "content": prompt}]
     }
     response = requests.post(url, headers=headers, json=payload, timeout=30)
