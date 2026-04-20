@@ -1,9 +1,13 @@
 import json
+import os
 from pathlib import Path
+from dotenv import load_dotenv
 from browser_bot import BrowserBot
 from haiku_client import generate_reply
 from reply_prompter import build_prompt
 from queue_manager import add_to_queue, load_queue
+
+load_dotenv()
 
 CONFIG_PATH = Path("config/keywords.json")
 HISTORY_PATH = Path("history.json")
@@ -29,8 +33,10 @@ def search_and_queue():
 
     bot = BrowserBot(headless=True)
 
-    if config.get("twitter_username") and config.get("twitter_password"):
-        bot.login(config["twitter_username"], config["twitter_password"])
+    twitter_username = os.getenv("TWITTER_USERNAME")
+    twitter_password = os.getenv("TWITTER_PASSWORD")
+    if twitter_username and twitter_password:
+        bot.login(twitter_username, twitter_password)
 
     for keyword in config["keywords"]:
         tweets = bot.search(keyword, limit=config.get("search_results_per_keyword", 10))

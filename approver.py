@@ -1,9 +1,13 @@
 import json
+import os
 import time
 import argparse
 from pathlib import Path
+from dotenv import load_dotenv
 from browser_bot import BrowserBot
 from queue_manager import load_queue, remove_from_queue
+
+load_dotenv()
 
 CONFIG_PATH = Path("config/keywords.json")
 
@@ -27,8 +31,10 @@ def post_next_reply():
     item = pending[0]
 
     bot = BrowserBot(headless=False)
-    if config.get("twitter_username") and config.get("twitter_password"):
-        bot.login(config["twitter_username"], config["twitter_password"])
+    twitter_username = os.getenv("TWITTER_USERNAME")
+    twitter_password = os.getenv("TWITTER_PASSWORD")
+    if twitter_username and twitter_password:
+        bot.login(twitter_username, twitter_password)
 
     print(f"Posting reply to: {item['tweet_url']}")
     print(f"Reply: {item['generated_reply']}")
@@ -45,8 +51,10 @@ def post_all():
     queue = load_queue()
 
     bot = BrowserBot(headless=False)
-    if config.get("twitter_username") and config.get("twitter_password"):
-        bot.login(config["twitter_username"], config["twitter_password"])
+    twitter_username = os.getenv("TWITTER_USERNAME")
+    twitter_password = os.getenv("TWITTER_PASSWORD")
+    if twitter_username and twitter_password:
+        bot.login(twitter_username, twitter_password)
 
     pending = [q for q in queue if q.get("status") == "pending"]
     for item in pending:
