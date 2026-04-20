@@ -17,6 +17,25 @@ Edit `config/keywords.json`:
 - Add/remove keywords in the `keywords` list
 - Adjust `rate_limit_delay_seconds` (default: 36, for 50 replies/30 min)
 
+## Cookie Setup (Required for VPS)
+
+Since x.com blocks automated logins from VPS IPs, you need to export cookies manually:
+
+1. Install **EditThisCookie** browser extension:
+   - Chrome: https://chrome.google.com/webstore/detail/editthiscookie/fngmhnnpilhplaeedifhccceomclgfbg
+   - Firefox: https://addons.mozilla.org/en-US/firefox/addon/editthiscookie-2/
+
+2. Log into https://x.com with `openstacksAI` / `kf*63CUt2e`
+
+3. Click the EditThisCookie icon → Export → Save as `cookies.json`
+
+4. Upload to VPS:
+   ```bash
+   scp cookies.json root@45.63.7.145:/opt/twitter-reply-bot/
+   ```
+
+See [COOKIE_SETUP.md](COOKIE_SETUP.md) for detailed instructions.
+
 ## Usage
 
 ### 1. Search and Queue Replies
