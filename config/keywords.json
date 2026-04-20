@@ -1,9 +1,0 @@
-{
-  "keywords": ["minimax 2.7", "openclaw", "大模型", "glm-5.1"],
-  "haiku_api": "YOUR_HAIKU_API_KEY",
-  "twitter_username": "YOUR_X_USERNAME",
-  "twitter_password": "YOUR_X_PASSWORD",
-  "max_replies_per_30min": 50,
-  "search_results_per_keyword": 10,
-  "rate_limit_delay_seconds": 36
-}
