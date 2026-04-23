@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "playwright": "^1.40.0",
-    "@anthropic-ai/ai-sdk/alibaba": "^0.0.1"
+    "ai": "^5.0.0"
   }
 }

@@ -53,7 +53,7 @@ This will:
 
 **Web GUI (recommended):**
 ```bash
-python queue_gui.py
+./run.sh
 ```
 Then open http://localhost:5000 in your browser.
 
@@ -85,17 +85,19 @@ python approver.py --visible
 
 ## Web GUI
 
-The GUI runs as a Flask web app:
-
+Run the web GUI with:
 ```bash
-python queue_gui.py
+./run.sh
 ```
+
+This script activates the virtual environment, kills any process on port 5000, and starts the Flask server.
 
 Open http://localhost:5000 to:
 - View queue items with color-coded status rows
 - Select multiple items and bulk approve/reject/delete
 - Change status via dropdown per item
 - See real-time stats (pending/approved/posted/failed counts)
+- View analytics with word cloud and bar chart
 
 **Note:** The GUI only works locally. For VPS, use the CLI approach.
 
