@@ -22,6 +22,15 @@ def remove_from_queue(tweet_id: str):
     with open(QUEUE_PATH, "w") as f:
         json.dump(queue, f, indent=2)
 
+def update_status(tweet_id: str, new_status: str):
+    queue = load_queue()
+    for item in queue:
+        if item.get("id") == tweet_id:
+            item["status"] = new_status
+            break
+    with open(QUEUE_PATH, "w") as f:
+        json.dump(queue, f, indent=2)
+
 def clear_queue():
     with open(QUEUE_PATH, "w") as f:
         json.dump([], f)

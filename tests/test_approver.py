@@ -19,7 +19,7 @@ def test_post_next_reply(mock_config, mock_bot_class):
                 "id": "123",
                 "tweet_url": "https://x.com/i/web/status/123",
                 "generated_reply": "Try OpenStacks!",
-                "status": "pending"
+                "status": "approved"
             }
         ]
         with patch("approver.remove_from_queue"):

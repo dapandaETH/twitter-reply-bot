@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Twitter Reply Queue</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { color: #1da1f2; margin-bottom: 20px; }
+        .stats { display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+        .stat { background: white; padding: 15px 25px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .stat.pending { border-left: 4px solid #ffc107; }
+        .stat.approved { border-left: 4px solid #28a745; }
+        .stat.posted { border-left: 4px solid #007bff; }
+        .stat.failed { border-left: 4px solid #dc3545; }
+        .stat-value { font-size: 24px; font-weight: bold; }
+        .stat-label { color: #666; font-size: 12px; text-transform: uppercase; }
+        .controls { display: flex; gap: 10px; margin-bottom: 20px; }
+        button { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; transition: opacity 0.2s; }
+        button:hover { opacity: 0.8; }
+        .btn-approve { background: #28a745; color: white; }
+        .btn-reject { background: #ffc107; color: #333; }
+        .btn-delete { background: #dc3545; color: white; }
+        .btn-refresh { background: #6c757d; color: white; }
+        table { width: 100%; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        th { background: #343a40; color: white; padding: 12px; text-align: left; font-size: 13px; }
+        td { padding: 12px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: top; }
+        tr:last-child td { border-bottom: none; }
+        tr.pending { background: #fff3cd; }
+        tr.approved { background: #d4edda; }
+        tr.posted { background: #cce5ff; }
+        tr.failed { background: #f8d7da; }
+        tr:hover { filter: brightness(0.97); }
+        .tweet-text, .reply-text { max-width: 350px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .reply-text { color: #155724; }
+        .status-select { padding: 5px; border-radius: 4px; border: 1px solid #ddd; }
+        .actions { display: flex; gap: 5px; }
+        .actions button { padding: 5px 10px; font-size: 12px; }
+        .empty { text-align: center; padding: 40px; color: #666; }
+        .toast { position: fixed; bottom: 20px; right: 20px; padding: 15px 25px; border-radius: 6px; color: white; font-size: 14px; display: none; }
+        .toast.success { background: #28a745; }
+        .toast.error { background: #dc3545; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Twitter Reply Queue</h1>
+
+        <div class="stats">
+            <div class="stat pending"><div class="stat-value">{{ pending }}</div><div class="stat-label">Pending</div></div>
+            <div class="stat approved"><div class="stat-value">{{ approved }}</div><div class="stat-label">Approved</div></div>
+            <div class="stat posted"><div class="stat-value">{{ posted }}</div><div class="stat-label">Posted</div></div>
+            <div class="stat failed"><div class="stat-value">{{ failed }}</div><div class="stat-label">Failed</div></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-refresh" onclick="location.reload()">Refresh</button>
+            <button class="btn-approve" onclick="approveSelected()">Approve Selected</button>
+            <button class="btn-reject" onclick="rejectSelected()">Reject Selected</button>
+            <button class="btn-delete" onclick="deleteSelected()">Delete Selected</button>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:50px"><input type="checkbox" id="selectAll"></th>
+                    <th style="width:80px">Status</th>
+                    <th style="width:150px">Tweet ID</th>
+                    <th>Tweet Text</th>
+                    <th>Generated Reply</th>
+                </tr>
+            </thead>
+            <tbody id="queueBody">
+                {% if not queue %}
+                <tr><td colspan="5" class="empty">Queue is empty. Run main.py to add items.</td></tr>
+                {% else %}
+                {% for item in queue %}
+                <tr class="{{ item.status }}" data-id="{{ item.id }}">
+                    <td><input type="checkbox" class="row-checkbox"></td>
+                    <td>
+                        <select class="status-select" onchange="updateStatus('{{ item.id }}', this.value)">
+                            <option value="pending" {% if item.status == 'pending' %}selected{% endif %}>pending</option>
+                            <option value="approved" {% if item.status == 'approved' %}selected{% endif %}>approved</option>
+                            <option value="posted" {% if item.status == 'posted' %}selected{% endif %}>posted</option>
+                            <option value="failed" {% if item.status == 'failed' %}selected{% endif %}>failed</option>
+                        </select>
+                    </td>
+                    <td><a href="{{ item.tweet_url }}" target="_blank">{{ item.id[:20] }}...</a></td>
+                    <td class="tweet-text" title="{{ item.tweet_text }}">{{ item.tweet_text[:80] }}...</td>
+                    <td class="reply-text" title="{{ item.generated_reply }}">{{ item.generated_reply[:80] }}...</td>
+                </tr>
+                {% endfor %}
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        document.getElementById('selectAll').addEventListener('change', function() {
+            document.querySelectorAll('.row-checkbox').forEach(cb => cb.checked = this.checked);
+        });
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast ' + type;
+            toast.style.display = 'block';
+            setTimeout(() => toast.style.display = 'none', 3000);
+        }
+
+        function updateStatus(tweetId, newStatus) {
+            fetch('/api/update_status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tweet_id: tweetId, status: newStatus })
+            })
+            .then(r => r.json())
+            .then(d => d.success ? location.reload() : showToast('Error updating', 'error'))
+            .catch(() => showToast('Error updating', 'error'));
+        }
+
+        function getSelectedIds() {
+            return Array.from(document.querySelectorAll('.row-checkbox:checked'))
+                .map(cb => cb.closest('tr').dataset.id);
+        }
+
+        function approveSelected() {
+            const ids = getSelectedIds();
+            if (!ids.length) return alert('Select items first');
+            Promise.all(ids.map(id => updateStatusPromise(id, 'approved')))
+                .then(() => location.reload());
+        }
+
+        function rejectSelected() {
+            const ids = getSelectedIds();
+            if (!ids.length) return alert('Select items first');
+            Promise.all(ids.map(id => updateStatusPromise(id, 'pending')))
+                .then(() => location.reload());
+        }
+
+        function deleteSelected() {
+            const ids = getSelectedIds();
+            if (!ids.length) return alert('Select items first');
+            if (!confirm(`Delete ${ids.length} item(s)?`)) return;
+            Promise.all(ids.map(id => deletePromise(id)))
+                .then(() => location.reload());
+        }
+
+        function updateStatusPromise(tweetId, newStatus) {
+            return fetch('/api/update_status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tweet_id: tweetId, status: newStatus })
+            }).then(r => r.json());
+        }
+
+        function deletePromise(tweetId) {
+            return fetch('/api/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tweet_id: tweetId })
+            }).then(r => r.json());
+        }
+    </script>
+</body>
+</html>

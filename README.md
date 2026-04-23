@@ -1,6 +1,6 @@
 # Twitter Reply Bot
 
-Browser-automation Twitter bot with manual approval queue. Uses Playwright for browser control and OpenCode Zen API (qwen3.6-plus) for AI reply generation.
+Browser-automation Twitter bot with manual approval queue. Uses Playwright for browser control and OpenCode Zen API (gpt-5.4-nano) for AI reply generation.
 
 ## Setup
 
@@ -49,11 +49,24 @@ This will:
 - Generate AI replies using OpenCode Zen API
 - Add them to `queue.json` for your approval
 
-### 2. Review and Edit
+### 3. Review and Post
 
+**Web GUI (recommended):**
+```bash
+python queue_gui.py
+```
+Then open http://localhost:5000 in your browser.
+
+Features:
+- View all queue items with color-coded status
+- Approve, reject, or delete items in bulk
+- Change status via dropdown
+- Real-time stats counter
+
+**CLI (alternative):**
 Open `queue.json` and edit the `generated_reply` field for each item.
 
-### 3. Post Approved Replies
+### 4. Post Approved Replies
 
 Post one at a time:
 ```bash
@@ -65,7 +78,26 @@ Post all pending:
 python approver.py --all
 ```
 
-## Rate Limiting
+Show browser while posting (for debugging):
+```bash
+python approver.py --visible
+```
+
+## Web GUI
+
+The GUI runs as a Flask web app:
+
+```bash
+python queue_gui.py
+```
+
+Open http://localhost:5000 to:
+- View queue items with color-coded status rows
+- Select multiple items and bulk approve/reject/delete
+- Change status via dropdown per item
+- See real-time stats (pending/approved/posted/failed counts)
+
+**Note:** The GUI only works locally. For VPS, use the CLI approach.
 
 - Max 50 replies per 30 minutes (36 second delay)
 - Configurable in `config/keywords.json`
@@ -84,6 +116,7 @@ python approver.py --all
 | `haiku_client.mjs` | OpenCode Zen API client (Node.js/AI SDK) |
 | `reply_prompter.py` | Prompt builder |
 | `queue_manager.py` | Queue file management |
+| `queue_gui.py` | Web GUI for queue management (Flask) |
 | `package.json` | Node.js dependencies |
 | `deploy.sh` | Vultr deployment script |
 
@@ -148,6 +181,6 @@ systemctl restart twitter-bot
 
 ## OpenCode Zen API
 
-- **Endpoint:** `https://opencode.ai/zen/v1/chat/completions`
-- **Model:** `qwen3.6-plus`
+- **Endpoint:** `https://opencode.ai/zen/v1/responses`
+- **Model:** `gpt-5.4-nano`
 - **Auth:** Bearer token

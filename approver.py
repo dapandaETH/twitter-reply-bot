@@ -1,21 +1,27 @@
 import json
-import os
 import time
 import argparse
 from pathlib import Path
-from dotenv import load_dotenv
 from browser_bot import BrowserBot
 from queue_manager import load_queue, remove_from_queue
 
-load_dotenv()
-
 CONFIG_PATH = Path("config/keywords.json")
+COOKIES_FILE = Path("cookies.json")
 
 def load_config():
     with open(CONFIG_PATH) as f:
         return json.load(f)
 
-def post_next_reply():
+def post_with_browser(tweet_url: str, reply_text: str, headless: bool = True):
+    bot = BrowserBot(headless=headless)
+    if not bot.login_with_cookies():
+        if not COOKIES_FILE.exists():
+            raise Exception("No cookies.json found. Run setup_cookies.py first.")
+        raise Exception("Cookie login failed.")
+    bot.reply(tweet_url, reply_text)
+    bot.close()
+
+def post_next_reply(headless: bool = True):
     config = load_config()
     queue = load_queue()
 
@@ -23,56 +29,51 @@ def post_next_reply():
         print("Queue is empty.")
         return
 
-    pending = [q for q in queue if q.get("status") == "pending"]
-    if not pending:
-        print("No pending items.")
+    approved = [q for q in queue if q.get("status") == "approved"]
+    if not approved:
+        print("No approved items. Change status to 'approved' in queue.json first.")
         return
 
-    item = pending[0]
+    item = approved[0]
 
-    bot = BrowserBot(headless=False)
-    twitter_username = os.getenv("TWITTER_USERNAME")
-    twitter_password = os.getenv("TWITTER_PASSWORD")
-    if twitter_username and twitter_password:
-        bot.login(twitter_username, twitter_password)
+    print(f"[BROWSER] Posting reply to: {item['tweet_url']}")
+    print(f"[BROWSER] Reply: {item['generated_reply']}")
 
-    print(f"Posting reply to: {item['tweet_url']}")
-    print(f"Reply: {item['generated_reply']}")
+    try:
+        post_with_browser(item["tweet_url"], item["generated_reply"], headless=headless)
+        print(f"[BROWSER] Posted successfully")
+        remove_from_queue(item["id"])
+    except Exception as e:
+        print(f"[ERROR] Failed to post: {e}")
 
-    bot.reply(item["tweet_url"], item["generated_reply"])
     time.sleep(config.get("rate_limit_delay_seconds", 36))
 
-    remove_from_queue(item["id"])
-    bot.close()
-    print("Posted successfully.")
-
-def post_all():
+def post_all(headless: bool = True):
     config = load_config()
     queue = load_queue()
 
-    bot = BrowserBot(headless=False)
-    twitter_username = os.getenv("TWITTER_USERNAME")
-    twitter_password = os.getenv("TWITTER_PASSWORD")
-    if twitter_username and twitter_password:
-        bot.login(twitter_username, twitter_password)
-
-    pending = [q for q in queue if q.get("status") == "pending"]
-    for item in pending:
-        print(f"Posting: {item['tweet_url']}")
-        print(f"Reply: {item['generated_reply']}")
-        bot.reply(item["tweet_url"], item["generated_reply"])
-        remove_from_queue(item["id"])
+    approved = [q for q in queue if q.get("status") == "approved"]
+    for item in approved:
+        print(f"[BROWSER] Posting: {item['tweet_url']}")
+        print(f"[BROWSER] Reply: {item['generated_reply']}")
+        try:
+            post_with_browser(item["tweet_url"], item["generated_reply"], headless=headless)
+            remove_from_queue(item["id"])
+        except Exception as e:
+            print(f"[ERROR] Failed to post {item['id']}: {e}")
         time.sleep(config.get("rate_limit_delay_seconds", 36))
 
-    bot.close()
-    print(f"Posted {len(pending)} replies.")
+    print(f"[BROWSER] Posted {len(approved)} replies.")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--all", action="store_true", help="Post all pending replies")
+    parser.add_argument("--all", action="store_true", help="Post all approved replies")
+    parser.add_argument("--visible", action="store_true", help="Show browser window while posting")
     args = parser.parse_args()
 
+    headless = not args.visible
+
     if args.all:
-        post_all()
+        post_all(headless=headless)
     else:
-        post_next_reply()
+        post_next_reply(headless=headless)
