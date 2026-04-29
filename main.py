@@ -5,7 +5,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from browser_bot import BrowserBot
 from twitter_api import post_reply
-from haiku_client import generate_reply
+from opencode_client import generate_reply
 from reply_prompter import build_prompt
 from queue_manager import add_to_queue, load_queue
 
@@ -17,6 +17,9 @@ COOKIES_FILE = Path("cookies.json")
 
 _config_cache = None
 _config_mtime = None
+_reply_times = []
+RATE_WINDOW_SECONDS = 15 * 60
+MAX_REPLIES_PER_WINDOW = 10
 
 def load_config(reload=False):
     global _config_cache, _config_mtime
@@ -71,6 +74,12 @@ def search_and_queue():
                 continue
 
             for tweet in tweets:
+                now = time.time()
+                _reply_times[:] = [t for t in _reply_times if now - t < RATE_WINDOW_SECONDS]
+                if len(_reply_times) >= MAX_REPLIES_PER_WINDOW:
+                    print(f"[RATE] Max {len(_reply_times)}/{MAX_REPLIES_PER_WINDOW} replies reached in window, skipping...")
+                    break
+
                 tweet_id = tweet.get("id", "").replace("tweet_", "")
 
                 if tweet_id in history:
@@ -87,16 +96,22 @@ def search_and_queue():
 
                 queue_item = {
                     "id": tweet_id,
-                    "tweet_text": tweet["text"],
+                    "tweet_text": tweet.get("text", ""),
                     "tweet_url": f"https://x.com/i/web/status/{tweet_id}",
                     "generated_reply": reply,
-                    "status": "pending"
+                    "status": "pending",
+                    "created_at": tweet.get("created_at", None),
+                    "keyword": keyword
                 }
                 add_to_queue(queue_item)
                 current_queue.append(queue_item)
+                _reply_times.append(time.time())
                 print(f"[QUEUE] Added reply for tweet {tweet_id}")
 
-        bot.close()
+        try:
+            bot.close()
+        except Exception as e:
+            print(f"[WARN] Error closing browser: {e}")
 
         delay = search_interval
         print(f"[INFO] Search complete. Sleeping {delay}s before next cycle...")
@@ -105,7 +120,10 @@ def search_and_queue():
         bot = BrowserBot(headless=True)
         if not bot.login_with_cookies():
             print("[ERROR] Re-login failed, stopping.")
-            bot.close()
+            try:
+                bot.close()
+            except Exception:
+                pass
             break
 
 if __name__ == "__main__":

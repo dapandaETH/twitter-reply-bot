@@ -8,6 +8,12 @@ app = Flask(__name__)
 
 sys.path.insert(0, str(Path(__file__).parent))
 from queue_manager import load_queue, update_status, remove_from_queue
+from opencode_client import generate_reply
+from reply_prompter import build_prompt
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 QUEUE_PATH = Path("queue.json")
 
@@ -48,6 +54,35 @@ def api_delete():
         remove_from_queue(tweet_id)
         return jsonify({"success": True})
     return jsonify({"success": False, "error": "Missing tweet_id"})
+
+@app.route("/api/regenerate_reply", methods=["POST"])
+def api_regenerate_reply():
+    data = request.json
+    tweet_id = data.get("tweet_id")
+    if not tweet_id:
+        return jsonify({"success": False, "error": "Missing tweet_id"})
+
+    queue = load_queue()
+    item = next((q for q in queue if q.get("id") == tweet_id), None)
+    if not item:
+        return jsonify({"success": False, "error": "Tweet not found"})
+
+    try:
+        prompt = build_prompt(item["tweet_text"])
+        api_key = os.getenv("HAIKU_API", "")
+        new_reply = generate_reply(prompt, api_key)
+
+        for q in queue:
+            if q.get("id") == tweet_id:
+                q["generated_reply"] = new_reply
+                break
+
+        with open(QUEUE_PATH, "w") as f:
+            json.dump(queue, f, indent=2)
+
+        return jsonify({"success": True, "reply": new_reply})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)})
 
 STOPWORDS = {
     "the", "a", "an", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with",
@@ -112,4 +147,4 @@ def api_word_frequencies():
     return jsonify(get_word_frequencies())
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5001, host='0.0.0.0')

@@ -1,5 +1,11 @@
 def build_prompt(tweet_text: str) -> str:
-    return f"""Based on the tweet: "{tweet_text}"
-Reply naturally promoting: Join www.openstacks.ai/ for Openstacks Lite plan for MiniMax 2.7 and more.
-$5 first month for university students, then $10/month.
-Keep the reply under 280 characters and sound like a helpful human promoting openstacks lite plan."""
+    return f"""You are a helpful developer responding to a tweet.
+
+Tweet to reply to: "{tweet_text}"
+
+Write a natural, friendly reply that:
+1. Acknowledges or engages with what they actually said
+2. Subtly mentions OpenStacks (https://www.openstacks.ai) as a relevant resource for comparing coding API plans
+3. Sounds like a real human, not a salesperson
+
+Keep the reply under 280 characters. Do not be pushy."""

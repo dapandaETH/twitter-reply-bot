@@ -1,4 +1,6 @@
 import json
+import asyncio
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -6,10 +8,17 @@ COOKIES_FILE = Path("cookies.json")
 
 class BrowserBot:
     def __init__(self, headless: bool = True):
+        if asyncio.get_event_loop().is_running():
+            asyncio.set_event_loop(asyncio.new_event_loop())
         self.playwright = sync_playwright().start()
         self.browser = self.playwright.chromium.launch(
             headless=headless,
-            args=["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"]
+            args=[
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu"
+            ]
         )
         self.context = self.browser.new_context()
         self.page = self.context.new_page()
@@ -68,6 +77,10 @@ class BrowserBot:
             articles = self.page.query_selector_all('article[role="article"]')
             for article in articles:
                 text = article.inner_text()
+                time_elem = article.query_selector('time')
+                tweet_time = None
+                if time_elem:
+                    tweet_time = time_elem.get_attribute("datetime")
                 links = article.query_selector_all('a[href*="/status/"]')
                 for link in links:
                     href = link.get_attribute("href")
@@ -77,7 +90,7 @@ class BrowserBot:
                             tweet_id = parts[1].split("?")[0].split("/")[0]
                             if tweet_id and tweet_id not in seen_ids:
                                 seen_ids.add(tweet_id)
-                                tweets.append({"id": tweet_id, "text": text})
+                                tweets.append({"id": tweet_id, "text": text, "created_at": tweet_time})
                                 break
             load_more = self.page.query_selector('button[aria-label="Load more"]')
             if load_more:
@@ -87,14 +100,32 @@ class BrowserBot:
                 break
         return tweets[:limit]
 
-    def reply(self, tweet_url: str, reply_text: str):
-        self.page.goto(tweet_url)
-        self.page.wait_for_timeout(2000)
-        self.page.click('[data-testid="reply"]')
-        self.page.wait_for_timeout(1000)
-        self.page.fill('[data-testid="tweetTextarea_0"]', reply_text)
-        self.page.click('[data-testid="tweetButton"]')
+    def reply(self, tweet_url: str, reply_text: str, max_retries: int = 3):
+        for attempt in range(max_retries):
+            try:
+                self.page.goto(tweet_url, timeout=90000)
+                self.page.wait_for_timeout(5000)
+                reply_btn = self.page.wait_for_selector('[data-testid="reply"]', timeout=30000)
+                reply_btn.click()
+                self.page.wait_for_timeout(2000)
+                textarea = self.page.wait_for_selector('[data-testid="tweetTextarea_0"]', timeout=10000)
+                textarea.fill(reply_text)
+                self.page.wait_for_timeout(2000)
+                btn = self.page.wait_for_selector('[data-testid="tweetButton"]:not([disabled])', timeout=20000)
+                btn.click()
+                self.page.wait_for_timeout(3000)
+                return
+            except Exception as e:
+                print(f"[RETRY] Attempt {attempt + 1} failed: {e}")
+                if attempt == max_retries - 1:
+                    raise
 
     def close(self):
-        self.browser.close()
-        self.playwright.stop()
+        try:
+            self.browser.close()
+        except Exception:
+            pass
+        try:
+            self.playwright.stop()
+        except Exception:
+            pass

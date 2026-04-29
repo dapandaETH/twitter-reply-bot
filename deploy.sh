@@ -1,63 +1,26 @@
 #!/bin/bash
-# Twitter Reply Bot - Vultr Deployment Script
-# Run as: sudo bash deploy.sh
+# deploy.sh - Deploy twitter-bot to VPS
 
-set -e
+echo "=== Deploying to VPS ==="
 
-echo "=== Twitter Reply Bot Deployment ==="
+sshpass -p 'Nh*6=.E8L.wSY!fR' ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=no root@45.63.7.145 "pkill -f 'python main.py' 2>/dev/null; pkill -f 'python queue_gui.py' 2>/dev/null; pkill -f playwright 2>/dev/null; sleep 1; echo 'Killed existing processes'" &
 
-# Update system
-apt-get update && apt-get upgrade -y
+# Wait for SSH to complete in background
+wait
 
-# Install Node.js 20.x
-curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-apt-get install -y nodejs
+echo "Syncing files to VPS..."
+sshpass -p 'Nh*6=.E8L.wSY!fR' rsync -avz --exclude '__pycache__' --exclude '*.pyc' --exclude '.git' --exclude '.venv' --exclude 'logs' --exclude '*.log' ./ root@45.63.7.145:/opt/twitter-bot/ 2>&1 | tail -5
 
-# Install Python and pip
-apt-get install -y python3 python3-pip
+echo "Starting main.py on VPS..."
+sshpass -p 'Nh*6=.E8L.wSY!fR' ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=no root@45.63.7.145 "cd /opt/twitter-bot && source venv/bin/activate && nohup python main.py > logs/main.log 2>&1 &" &
 
-# Install Playwright dependencies
-apt-get install -y wget gnupg
-wget -qO- https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-linux.gpg
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-linux.gpg] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
-apt-get update
-apt-get install -y google-chrome-stable libxss1 libappindicator1 libindicator3
+sleep 1
 
-# Install Chromium via Playwright
-pip3 install playwright
-playwright install chromium
+echo "Starting queue_gui.py on VPS..."
+sshpass -p 'Nh*6=.E8L.wSY!fR' ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=no root@45.63.7.145 "cd /opt/twitter-bot && source venv/bin/activate && nohup python queue_gui.py > logs/gui.log 2>&1 &" &
 
-# Clone or copy project files to /opt/twitter-bot
-mkdir -p /opt/twitter-bot
-cp -r . /opt/twitter-bot/
+wait
 
-# Install Node dependencies
-cd /opt/twitter-bot
-npm install
-
-# Create systemd service
-cat > /etc/systemd/system/twitter-bot.service << EOF
-[Unit]
-Description=Twitter Reply Bot
-After=network.target
-
-[Service]
-Type=simple
-User=root
-WorkingDirectory=/opt/twitter-bot
-ExecStart=/usr/bin/node /opt/twitter-bot/main.js
-Restart=on-failure
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-# Enable and start service
-systemctl daemon-reload
-systemctl enable twitter-bot
-systemctl start twitter-bot
-
-echo "=== Deployment Complete ==="
-echo "Bot is running! Check status with: systemctl status twitter-bot"
-echo "View logs with: journalctl -u twitter-bot -f"
+echo "=== Deployment complete ==="
+echo "VPS services:"
+sshpass -p 'Nh*6=.E8L.wSY!fR' ssh -o ConnectTimeout=10 root@45.63.7.145 "ps aux | grep -E 'python.*main|python.*queue' | grep -v grep" 2>/dev/null || echo "Check failed - may need manual verification"
